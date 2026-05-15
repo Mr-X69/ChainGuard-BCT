@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ChainGuard — Blockchain Malware Detection</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0b0d0f;
+  --surface-1: #111418;
+  --surface-2: #181c22;
+  --surface-3: #1e232b;
+  --border: rgba(255,255,255,0.07);
+  --border-med: rgba(255,255,255,0.12);
+  --green: #00e87a;
+  --green-dim: rgba(0,232,122,0.12);
+  --green-glow: rgba(0,232,122,0.06);
+  --red: #ff4459;
+  --red-dim: rgba(255,68,89,0.12);
+  --amber: #ffb340;
+  --blue: #4d9fff;
+  --text: #f0f2f5;
+  --text-2: #8a929e;
+  --text-3: #555d6b;
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'Manrope', sans-serif;
+}
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* subtle dot grid */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: radial-gradient(circle, rgba(255,255,255,0.04) 1px, transparent 1px);
+  background-size: 28px 28px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ── HEADER ─────────────────────────────── */
+.header {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 32px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(11,13,15,0.8);
+  backdrop-filter: blur(12px);
+}
+
+.logo-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo-icon {
+  width: 34px; height: 34px;
+  background: var(--green-dim);
+  border: 1px solid rgba(0,232,122,0.3);
+  border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.logo-icon svg { width: 18px; height: 18px; }
+
+.logo-text {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.02em;
+}
+
+.logo-text span { color: var(--green); }
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ledger-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-2);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  padding: 6px 14px;
+  border-radius: 999px;
+}
+
+.status-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 10px var(--green);
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+.status-dot.red { background: var(--red); box-shadow: 0 0 10px var(--red); }
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* ── HERO STRIP ─────────────────────────── */
+.hero {
+  position: relative;
+  z-index: 1;
+  padding: 48px 32px 36px;
+  max-width: 1360px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 32px;
+}
+
+.hero-eyebrow {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--green);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+.hero-title {
+  font-size: clamp(32px, 4vw, 52px);
+  font-weight: 800;
+  line-height: 1.07;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+
+.hero-title .accent { color: var(--green); }
+
+.hero-sub {
+  margin-top: 14px;
+  font-size: 14px;
+  color: var(--text-2);
+  line-height: 1.65;
+  max-width: 480px;
+}
+
+.hero-stats {
+  display: flex;
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border-med);
+  border-radius: 16px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.hero-stat {
+  background: var(--surface-1);
+  padding: 20px 28px;
+  text-align: center;
+  min-width: 110px;
+}
+
+.hero-stat-value {
+  font-family: var(--mono);
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1;
+  margin-bottom: 6px;
+}
+
+.hero-stat-value.green { color: var(--green); }
+.hero-stat-value.red { color: var(--red); }
+
+.hero-stat-label {
+  font-size: 11px;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+/* ── MAIN GRID ──────────────────────────── */
+.main-grid {
+  position: relative;
+  z-index: 1;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 0 32px 48px;
+  display: grid;
+  grid-template-columns: 1fr 420px 300px;
+  grid-template-rows: auto auto;
+  gap: 16px;
+}
+
+@media (max-width: 1100px) {
+  .main-grid { grid-template-columns: 1fr 1fr; }
+  .panel-ledger { grid-column: 1 / -1; grid-row: auto; }
+}
+
+@media (max-width: 700px) {
+  .main-grid { grid-template-columns: 1fr; }
+  .hero { grid-template-columns: 1fr; }
+}
+
+/* ── PANEL BASE ─────────────────────────── */
+.panel {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  overflow: hidden;
+  transition: border-color 0.2s;
+}
+
+.panel:hover { border-color: var(--border-med); }
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 22px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.panel-pip {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+}
+
+.pip-green { background: var(--green); box-shadow: 0 0 8px var(--green); }
+.pip-blue  { background: var(--blue);  box-shadow: 0 0 8px var(--blue); }
+.pip-amber { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+.pip-red   { background: var(--red);   box-shadow: 0 0 8px var(--red); }
+
+.panel-body { padding: 22px; }
+
+/* ── FILE SCANNER ───────────────────────── */
+.panel-scanner { grid-column: 1; grid-row: 1; }
+
+.drop-zone {
+  position: relative;
+  border: 1.5px dashed rgba(255,255,255,0.1);
+  border-radius: 14px;
+  padding: 40px 24px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.25s;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.drop-zone::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 100%, var(--green-glow), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.drop-zone:hover, .drop-zone.drag-over {
+  border-color: rgba(0,232,122,0.35);
+  background: rgba(0,232,122,0.04);
+}
+
+.drop-zone:hover::before, .drop-zone.drag-over::before { opacity: 1; }
+
+.drop-zone input[type="file"] {
+  position: absolute; inset: 0;
+  opacity: 0; cursor: pointer; width: 100%; height: 100%;
+}
+
+.drop-icon-wrap {
+  width: 56px; height: 56px;
+  background: var(--surface-3);
+  border: 1px solid var(--border-med);
+  border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 16px;
+}
+
+.drop-icon-wrap svg { width: 26px; height: 26px; color: var(--text-2); }
+
+.drop-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.drop-sub {
+  font-size: 12px;
+  color: var(--text-3);
+  line-height: 1.6;
+}
+
+.drop-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.drop-tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-3);
+  background: var(--surface-3);
+  border: 1px solid var(--border);
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+
+/* scan result */
+.scan-result {
+  margin-top: 16px;
+  border-radius: 12px;
+  padding: 16px 18px;
+  display: none;
+  animation: fadeUp 0.3s ease;
+}
+
+.scan-result.clean   { background: rgba(0,232,122,0.07); border: 1px solid rgba(0,232,122,0.2); }
+.scan-result.malware { background: rgba(255,68,89,0.07);  border: 1px solid rgba(255,68,89,0.25); }
+
+.scan-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.scan-result.clean   .scan-badge { color: var(--green); }
+.scan-result.malware .scan-badge { color: var(--red); }
+
+.scan-icon {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.scan-result.clean   .scan-icon { background: rgba(0,232,122,0.2); }
+.scan-result.malware .scan-icon { background: rgba(255,68,89,0.2); }
+
+.hash-val {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-3);
+  word-break: break-all;
+  line-height: 1.7;
+  background: rgba(0,0,0,0.2);
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
+/* ── LEDGER ─────────────────────────────── */
+.panel-ledger { grid-column: 2; grid-row: 1 / 3; }
+
+.ledger-list {
+  max-height: 520px;
+  overflow-y: auto;
+  padding: 0 22px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.ledger-list::-webkit-scrollbar { width: 3px; }
+.ledger-list::-webkit-scrollbar-track { background: transparent; }
+.ledger-list::-webkit-scrollbar-thumb { background: var(--border-med); border-radius: 4px; }
+
+.ledger-empty {
+  text-align: center;
+  padding: 40px 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+.ledger-connector {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 0 3px 19px;
+}
+
+.conn-line {
+  width: 2px;
+  height: 20px;
+  background: var(--border-med);
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.conn-line.broken { background: rgba(255,68,89,0.4); }
+
+.conn-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-3);
+  letter-spacing: 0.08em;
+}
+
+.block-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px 16px;
+  transition: border-color 0.25s;
+  animation: fadeUp 0.3s ease;
+  position: relative;
+}
+
+.block-card:hover { border-color: var(--border-med); }
+
+.block-card.invalid {
+  border-color: rgba(255,68,89,0.3);
+  background: rgba(255,68,89,0.04);
+}
+
+.block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.block-num {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--green);
+  background: rgba(0,232,122,0.1);
+  padding: 3px 8px;
+  border-radius: 5px;
+  letter-spacing: 0.05em;
+}
+
+.block-card.invalid .block-num { color: var(--red); background: rgba(255,68,89,0.1); }
+
+.block-ts {
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text-3);
+}
+
+.block-row {
+  margin-bottom: 7px;
+}
+
+.block-row-label {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-3);
+  margin-bottom: 3px;
+}
+
+.block-row-val {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text-2);
+  word-break: break-all;
+  line-height: 1.5;
+}
+
+.block-card.invalid .block-row-val { color: rgba(255,100,120,0.75); }
+
+.block-actions {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+}
+
+.btn-small {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 1px solid var(--border-med);
+  background: transparent;
+  color: var(--text-3);
+}
+
+.btn-small:hover { color: var(--amber); border-color: rgba(255,179,64,0.4); }
+
+.btn-save-small {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  background: rgba(255,179,64,0.1);
+  border: 1px solid rgba(255,179,64,0.35);
+  color: var(--amber);
+  display: none;
+}
+
+.edit-wrap {
+  display: none;
+  margin-top: 8px;
+}
+
+.edit-ta {
+  width: 100%;
+  background: rgba(0,0,0,0.3);
+  border: 1px solid var(--border-med);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 8px 10px;
+  resize: none;
+  line-height: 1.5;
+}
+
+.edit-ta:focus { outline: none; border-color: var(--amber); }
+
+/* ── ACTIONS PANEL ──────────────────────── */
+.panel-actions { grid-column: 3; grid-row: 1; }
+
+.action-section { margin-bottom: 20px; }
+
+.action-desc {
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.6;
+  margin-bottom: 12px;
+}
+
+.btn-main {
+  width: 100%;
+  padding: 13px 18px;
+  border-radius: 12px;
+  border: none;
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  letter-spacing: 0.01em;
+}
+
+.btn-main:disabled { opacity: 0.3; cursor: not-allowed; }
+.btn-main:not(:disabled):active { transform: scale(0.98); }
+
+.btn-add {
+  background: var(--green);
+  color: #001a0a;
+}
+
+.btn-add:not(:disabled):hover { background: #00ffaa; }
+
+.btn-verify {
+  background: var(--surface-3);
+  color: var(--text);
+  border: 1px solid var(--border-med);
+}
+
+.btn-verify:not(:disabled):hover { background: var(--surface-2); border-color: rgba(77,159,255,0.4); color: var(--blue); }
+
+.divider {
+  height: 1px;
+  background: var(--border);
+  margin: 20px 0;
+}
+
+.verify-result {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.6;
+  display: none;
+  animation: fadeUp 0.3s ease;
+}
+
+.verify-result.valid   { background: rgba(0,232,122,0.07); border: 1px solid rgba(0,232,122,0.2); color: var(--green); }
+.verify-result.invalid { background: rgba(255,68,89,0.07);  border: 1px solid rgba(255,68,89,0.25); color: var(--red); }
+
+/* ── STATS PANEL ────────────────────────── */
+.panel-stats { grid-column: 3; grid-row: 2; }
+
+.stat-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.stat-item:last-child { border-bottom: none; }
+
+.stat-label-text {
+  font-size: 12px;
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.stat-num {
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.chain-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.chain-pill.secure {
+  background: rgba(0,232,122,0.1);
+  border: 1px solid rgba(0,232,122,0.25);
+  color: var(--green);
+}
+
+.chain-pill.compromised {
+  background: rgba(255,68,89,0.1);
+  border: 1px solid rgba(255,68,89,0.25);
+  color: var(--red);
+}
+
+/* ── TOAST ──────────────────────────────── */
+.toast {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  padding: 14px 20px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-med);
+  border-radius: 14px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  z-index: 1000;
+  transform: translateY(20px);
+  opacity: 0;
+  transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+  max-width: 300px;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+}
+
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.green { border-color: rgba(0,232,122,0.3); color: var(--green); }
+.toast.red   { border-color: rgba(255,68,89,0.3); color: var(--red); }
+
+/* ── SPINNER ────────────────────────────── */
+.spinner {
+  width: 13px; height: 13px;
+  border: 2px solid rgba(0,232,122,0.2);
+  border-top-color: var(--green);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.scanning-pulse { animation: scan-pulse 0.9s ease infinite; }
+
+@keyframes scan-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(0,232,122,0); }
+  50% { box-shadow: 0 0 0 6px rgba(0,232,122,0.1); }
+}
+
+/* Last action */
+.last-action-val {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-3);
+}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="header">
+  <div class="logo-group">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--green)">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+      </svg>
+    </div>
+    <span class="logo-text">Chain<span>Guard</span></span>
+  </div>
+  <div class="header-right">
+    <div class="ledger-status" id="headerStatus">
+      <span class="status-dot" id="headerDot"></span>
+      <span id="headerStatusText">Ledger Secure</span>
+    </div>
+  </div>
+</header>
+
+<!-- HERO -->
+<section class="hero">
+  <div>
+    <div class="hero-eyebrow">// Blockchain Integrity Engine</div>
+    <h1 class="hero-title">Trust Every File.<br><span class="accent">Always Verified.</span></h1>
+    <p class="hero-sub">ChainGuard computes SHA-256 fingerprints and commits them to an immutable blockchain ledger — detecting tampering in real-time, entirely client-side.</p>
+  </div>
+  <div class="hero-stats">
+    <div class="hero-stat">
+      <div class="hero-stat-value green" id="heroBlocks">—</div>
+      <div class="hero-stat-label">Total Blocks</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hero-stat-value red" id="heroThreats">—</div>
+      <div class="hero-stat-label">Known Threats</div>
+    </div>
+    <div class="hero-stat">
+      <div class="hero-stat-value" id="heroLast" style="font-size:14px; padding-top:6px; color:var(--text-2)">—</div>
+      <div class="hero-stat-label">Last Action</div>
+    </div>
+  </div>
+</section>
+
+<!-- MAIN GRID -->
+<main class="main-grid">
+
+  <!-- SCANNER -->
+  <div class="panel panel-scanner">
+    <div class="panel-header">
+      <div class="panel-label"><span class="panel-pip pip-green"></span>File Scanner</div>
+      <span style="font-family:var(--mono);font-size:10px;color:var(--text-3)">SHA-256 · Client-side · No upload</span>
+    </div>
+    <div class="panel-body">
+      <div class="drop-zone" id="dropZone">
+        <input type="file" id="fileInput" />
+        <div class="drop-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/>
+          </svg>
+        </div>
+        <div class="drop-title" id="dropTitle">Drop file here, or click to browse</div>
+        <div class="drop-sub" id="dropSub">Any file type supported</div>
+        <div class="drop-meta">
+          <span class="drop-tag">SHA-256</span>
+          <span class="drop-tag">Client-side</span>
+          <span class="drop-tag">No upload</span>
+        </div>
+      </div>
+
+      <div class="scan-result" id="scanResult">
+        <div class="scan-badge">
+          <div class="scan-icon" id="scanIcon"></div>
+          <span id="scanBadgeText"></span>
+        </div>
+        <div class="hash-val" id="hashDisplay"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LEDGER -->
+  <div class="panel panel-ledger">
+    <div class="panel-header">
+      <div class="panel-label"><span class="panel-pip pip-blue"></span>Integrity Ledger</div>
+      <span style="font-family:var(--mono);font-size:10px;color:var(--text-3)">Immutable SHA-256 blockchain</span>
+    </div>
+    <div class="ledger-list" id="ledgerList">
+      <div class="ledger-empty">Initializing chain…</div>
+    </div>
+  </div>
+
+  <!-- ACTIONS -->
+  <div class="panel panel-actions">
+    <div class="panel-header">
+      <div class="panel-label"><span class="panel-pip pip-amber"></span>Chain Actions</div>
+    </div>
+    <div class="panel-body">
+      <div class="action-section">
+        <div class="action-desc">Commit the scanned hash to the ledger as a new block.</div>
+        <button class="btn-main btn-add" id="btnAdd" disabled>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add to Ledger
+        </button>
+      </div>
+      <div class="divider"></div>
+      <div class="action-section">
+        <div class="action-desc">Verify the integrity of every block in the chain.</div>
+        <button class="btn-main btn-verify" id="btnVerify">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+          Verify Integrity
+        </button>
+        <div class="verify-result" id="verifyResult"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="panel panel-stats">
+    <div class="panel-header">
+      <div class="panel-label"><span class="panel-pip pip-green"></span>System Status</div>
+    </div>
+    <div class="panel-body">
+      <div class="stat-item">
+        <span class="stat-label-text">Total Blocks</span>
+        <span class="stat-num" id="statBlocks">—</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label-text">Known Threats</span>
+        <span class="stat-num" id="statThreats">—</span>
+      </div>
+      <div class="stat-item">
+        <span class="stat-label-text">Ledger Status</span>
+        <div class="chain-pill secure" id="chainPill">
+          <span class="status-dot"></span>Secure
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+async function sha256(str) {
+  const buf = new TextEncoder().encode(str);
+  const h = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+async function sha256File(file) {
+  const buf = await file.arrayBuffer();
+  const h = await crypto.subtle.digest('SHA-256', buf);
+  return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+
+function trunc(s, n=22) {
+  return s.length > n*2+3 ? s.slice(0,n) + '…' + s.slice(-n) : s;
+}
+
+function fmtTime(ts) {
+  return new Date(ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+
+let toastTimer;
+function toast(msg, type='') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (type ? ' '+type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = 'toast'; }, 3000);
+}
+
+class Block {
+  constructor(index, data, prevHash, timestamp=null) {
+    this.index = index;
+    this.timestamp = timestamp || Date.now();
+    this.data = data;
+    this.prevHash = prevHash;
+    this.hash = '';
+  }
+  async calculateHash() {
+    this.hash = await sha256(`${this.index}${this.timestamp}${this.data}${this.prevHash}`);
+    return this.hash;
+  }
+  static fromPlain(o) {
+    const b = new Block(o.index, o.data, o.prevHash, o.timestamp);
+    b.hash = o.hash;
+    return b;
+  }
+}
+
+class Blockchain {
+  constructor() { this.chain = []; }
+
+  async init() {
+    const stored = localStorage.getItem('cg_chain_v2');
+    if (stored) {
+      this.chain = JSON.parse(stored).map(b => Block.fromPlain(b));
+    } else {
+      await this._genesis();
+    }
+  }
+
+  async _genesis() {
+    const g = new Block(0, 'Genesis Block', '0');
+    await g.calculateHash();
+    this.chain = [g];
+    await this.addBlock('a3f5e2d4c8b7a1f6e9d3c2b5a8f7e4d1c6b9a3f5e2d4c8b7a1f6e9d3c2b5a8f1');
+    await this.addBlock('7c4b9e2d1f8a3c6b5e0d9f2a4c7b8e1d3f6a9c2b5e8d0f3a7c1b4e6d9f2a5c8');
+    this._save();
+  }
+
+  async addBlock(data) {
+    const prev = this.chain[this.chain.length - 1];
+    const b = new Block(this.chain.length, data, prev.hash);
+    await b.calculateHash();
+    this.chain.push(b);
+    this._save();
+    return b;
+  }
+
+  isMalicious(hash) { return this.chain.some(b => b.data === hash); }
+
+  async isValid() {
+    for (let i = 1; i < this.chain.length; i++) {
+      const cur = this.chain[i], prev = this.chain[i-1];
+      const exp = await sha256(`${cur.index}${cur.timestamp}${cur.data}${cur.prevHash}`);
+      if (cur.hash !== exp || cur.prevHash !== prev.hash) return {valid:false, badIndex:i};
+    }
+    return {valid:true, badIndex:-1};
+  }
+
+  async getInvalidSet() {
+    const s = new Set();
+    for (let i = 1; i < this.chain.length; i++) {
+      const cur = this.chain[i], prev = this.chain[i-1];
+      const exp = await sha256(`${cur.index}${cur.timestamp}${cur.data}${cur.prevHash}`);
+      if (cur.hash !== exp || cur.prevHash !== prev.hash) s.add(i);
+    }
+    return s;
+  }
+
+  _save() { localStorage.setItem('cg_chain_v2', JSON.stringify(this.chain)); }
+}
+
+const bc = new Blockchain();
+let currentHash = null;
+
+async function renderLedger() {
+  const list = document.getElementById('ledgerList');
+  const inv = await bc.getInvalidSet();
+  const compromised = inv.size > 0;
+
+  list.innerHTML = '';
+
+  bc.chain.forEach((block, i) => {
+    const bad = inv.has(i);
+
+    if (i > 0) {
+      const conn = document.createElement('div');
+      conn.className = 'ledger-connector';
+      conn.innerHTML = `<div class="conn-line${bad?' broken':''}"></div><span class="conn-label">${bad?'BROKEN LINK':'linked'}</span>`;
+      list.appendChild(conn);
+    }
+
+    const card = document.createElement('div');
+    card.className = 'block-card' + (bad?' invalid':'');
+
+    card.innerHTML = `
+      <div class="block-head">
+        <span class="block-num">#${block.index} ${i===0?'· Genesis':''}</span>
+        <span class="block-ts">${fmtTime(block.timestamp)}</span>
+      </div>
+      <div class="block-row">
+        <div class="block-row-label">Hash (SHA-256)</div>
+        <div class="block-row-val" id="dv-${i}">${trunc(block.data)}</div>
+        ${i>0?`<div class="edit-wrap" id="ew-${i}"><textarea class="edit-ta" id="eta-${i}" rows="2">${block.data}</textarea></div>`:''}
+      </div>
+      <div class="block-row">
+        <div class="block-row-label">Block Hash</div>
+        <div class="block-row-val">${trunc(block.hash)}</div>
+      </div>
+      <div class="block-row">
+        <div class="block-row-label">Previous Hash</div>
+        <div class="block-row-val">${trunc(block.prevHash)}</div>
+      </div>
+      ${i>0?`
+      <div class="block-actions">
+        <button class="btn-small" id="be-${i}" onclick="toggleEdit(${i})">✎ Edit</button>
+        <button class="btn-save-small" id="bs-${i}" onclick="saveEdit(${i})">Save Changes</button>
+      </div>`:''}
+    `;
+
+    list.appendChild(card);
+  });
+
+  updateStats(compromised);
+}
+
+function toggleEdit(i) {
+  const ew = document.getElementById(`ew-${i}`);
+  const be = document.getElementById(`be-${i}`);
+  const bs = document.getElementById(`bs-${i}`);
+  const dv = document.getElementById(`dv-${i}`);
+  const open = ew.style.display === 'block';
+  if (open) {
+    ew.style.display='none'; bs.style.display='none';
+    be.textContent='✎ Edit'; dv.style.display='';
+  } else {
+    ew.style.display='block'; bs.style.display='inline-flex';
+    be.textContent='Cancel'; dv.style.display='none';
+    document.getElementById(`eta-${i}`).value = bc.chain[i].data;
+  }
+}
+
+async function saveEdit(i) {
+  const nd = document.getElementById(`eta-${i}`).value.trim();
+  if (!nd) return;
+  bc.chain[i].data = nd;
+  bc._save();
+  toast('⚠ Block #'+i+' tampered — chain broken', 'red');
+  await renderLedger();
+}
+
+function updateStats(compromised) {
+  const total = bc.chain.length;
+  const threats = bc.chain.filter(b => b.index !== 0).length;
+  document.getElementById('statBlocks').textContent = total;
+  document.getElementById('statThreats').textContent = threats;
+  document.getElementById('heroBlocks').textContent = total;
+  document.getElementById('heroThreats').textContent = threats;
+
+  const pill = document.getElementById('chainPill');
+  const dot = document.getElementById('headerDot');
+  const txt = document.getElementById('headerStatusText');
+
+  if (compromised) {
+    pill.className = 'chain-pill compromised';
+    pill.innerHTML = '<span class="status-dot red"></span>Compromised';
+    dot.className = 'status-dot red';
+    txt.textContent = 'Chain Compromised';
+  } else {
+    pill.className = 'chain-pill secure';
+    pill.innerHTML = '<span class="status-dot"></span>Secure';
+    dot.className = 'status-dot';
+    txt.textContent = 'Ledger Secure';
+  }
+}
+
+async function handleFile(file) {
+  const dz = document.getElementById('dropZone');
+  const sr = document.getElementById('scanResult');
+
+  sr.style.display = 'none';
+  dz.classList.add('scanning-pulse');
+  document.getElementById('dropTitle').innerHTML = '<span class="spinner"></span> Computing SHA-256…';
+  document.getElementById('dropSub').textContent = file.name;
+
+  const fh = await sha256File(file);
+  currentHash = fh;
+  dz.classList.remove('scanning-pulse');
+
+  document.getElementById('dropTitle').textContent = file.name;
+  document.getElementById('dropSub').textContent = (file.size/1024).toFixed(1) + ' KB · Hash computed';
+
+  const isMal = bc.isMalicious(fh);
+  sr.className = 'scan-result ' + (isMal ? 'malware' : 'clean');
+  sr.style.display = 'block';
+  document.getElementById('scanIcon').textContent = isMal ? '✕' : '✓';
+  document.getElementById('scanBadgeText').textContent = isMal ? 'MALWARE DETECTED' : 'FILE CLEAN';
+  document.getElementById('hashDisplay').textContent = fh;
+  document.getElementById('btnAdd').disabled = isMal;
+
+  document.getElementById('heroLast').textContent = fmtTime(Date.now());
+}
+
+const dz = document.getElementById('dropZone');
+const fi = document.getElementById('fileInput');
+
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) handleFile(f);
+});
+fi.addEventListener('change', () => { if (fi.files[0]) handleFile(fi.files[0]); });
+
+document.getElementById('btnAdd').addEventListener('click', async () => {
+  if (!currentHash) return;
+  const btn = document.getElementById('btnAdd');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Writing block…';
+  await bc.addBlock(currentHash);
+  await renderLedger();
+  toast('✓ Hash committed to chain', 'green');
+  document.getElementById('heroLast').textContent = fmtTime(Date.now());
+  btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg> Add to Ledger`;
+  const isMal = bc.isMalicious(currentHash);
+  const sr = document.getElementById('scanResult');
+  sr.className = 'scan-result ' + (isMal ? 'malware' : 'clean');
+  document.getElementById('scanBadgeText').textContent = isMal ? 'MALWARE DETECTED' : 'FILE CLEAN';
+});
+
+document.getElementById('btnVerify').addEventListener('click', async () => {
+  const btn = document.getElementById('btnVerify');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Verifying…';
+  const result = await bc.isValid();
+  await renderLedger();
+  const vr = document.getElementById('verifyResult');
+  vr.style.display = 'block';
+  if (result.valid) {
+    vr.className = 'verify-result valid';
+    vr.textContent = '✓ All blocks valid. Chain integrity confirmed.';
+    toast('✓ Chain integrity verified', 'green');
+  } else {
+    vr.className = 'verify-result invalid';
+    vr.textContent = `✕ Chain broken at block #${result.badIndex}. Tampering detected.`;
+    toast('✕ Tampering detected at block #'+result.badIndex, 'red');
+  }
+  btn.disabled = false;
+  btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg> Verify Integrity`;
+  document.getElementById('heroLast').textContent = fmtTime(Date.now());
+});
+
+(async () => {
+  await bc.init();
+  await renderLedger();
+  document.getElementById('ledgerList').scrollTop = 0;
+})();
+</script>
+</body>
+</html>
